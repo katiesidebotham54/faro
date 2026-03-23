@@ -1,0 +1,399 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Project Scaffold Setup",
+        "description": "Initialize Expo React Native project with TypeScript, Zustand state management, and proper folder structure",
+        "details": "Create new Expo project using `npx create-expo-app --template`. Install TypeScript, Zustand for state management, and set up folder structure: /src/components, /src/screens, /src/store, /src/types, /src/utils, /src/services. Configure tsconfig.json, babel.config.js, and app.json. Set up ESLint and Prettier. Create basic navigation structure using @react-navigation/native.",
+        "testStrategy": "Verify project builds successfully, TypeScript compilation works, and basic navigation renders without errors. Test hot reload functionality.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T02:32:41.695Z"
+      },
+      {
+        "id": "2",
+        "title": "OAuth Authentication Implementation",
+        "description": "Implement Google and Apple OAuth sign-in using Expo AuthSession with session persistence",
+        "details": "Install expo-auth-session and expo-crypto. Configure OAuth providers in app.json. Create AuthService using Expo AuthSession for Google and Apple sign-in. Implement token storage using AsyncStorage. Create auth store with Zustand to manage user state. Build login screen with provider buttons. Handle auth callbacks and error states. Implement sign-out functionality that clears stored tokens.",
+        "testStrategy": "Test successful login flow for both Google and Apple. Verify session persists after app restart. Test sign-out clears all auth state. Validate error handling for network failures and cancelled auth flows.",
+        "priority": "high",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T02:41:12.334Z"
+      },
+      {
+        "id": "3",
+        "title": "Trip Setup Form UI",
+        "description": "Build structured input form for destination, dates, budget, travel style, and number of travelers",
+        "details": "Create TripSetupScreen with form fields: destination (text input with autocomplete), start/end dates (date picker), budget range (slider), travel style (radio buttons: relaxed/balanced/packed), number of travelers (stepper), interests (multi-select chips). Use react-hook-form for validation. Implement form state persistence using AsyncStorage. Add progress indicator and navigation between form steps.",
+        "testStrategy": "Validate all form fields with appropriate error messages. Test date picker prevents past dates and invalid ranges. Verify form state persists when navigating away and returning. Test form submission with complete and incomplete data.",
+        "priority": "medium",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T02:46:22.536Z"
+      },
+      {
+        "id": "4",
+        "title": "Claude AI Integration and Itinerary Generation",
+        "description": "Integrate Anthropic SDK to generate structured JSON itineraries using Claude AI",
+        "details": "Install @anthropic-ai/sdk. Create AIService with Claude integration using claude-3-5-sonnet model. Build prompt template that converts form inputs to structured itinerary request. Implement JSON schema validation for Claude responses. Create itinerary store with Zustand to manage generated data. Add loading states and error handling. Implement retry logic for API failures. Store API key securely (consider proxy API for production).",
+        "testStrategy": "Test itinerary generation with various trip inputs. Verify JSON response matches expected schema. Test error handling for API failures, invalid responses, and network issues. Validate generated itineraries contain realistic activities with proper timing and locations.",
+        "priority": "high",
+        "dependencies": [
+          "2",
+          "3"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T02:49:27.959Z"
+      },
+      {
+        "id": "5",
+        "title": "Day-by-Day Card Layout",
+        "description": "Build scrollable itinerary view displaying day cards with activity items",
+        "details": "Create ItineraryScreen with ScrollView containing day cards. Each DayCard component shows date, weather icon, and list of activities. ActivityCard components display time, name, description, location, duration, and cost. Implement proper spacing, shadows, and visual hierarchy. Add empty states for days without activities. Include activity category icons and color coding.",
+        "testStrategy": "Test rendering of multi-day itineraries with varying activity counts. Verify scrolling performance with large itineraries. Test empty states and loading states. Validate activity information displays correctly with proper formatting.",
+        "priority": "high",
+        "dependencies": [
+          "4"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T02:57:23.603Z"
+      },
+      {
+        "id": "6",
+        "title": "Drag-and-Drop Reordering",
+        "description": "Implement drag-and-drop functionality to reorder activities within and across days",
+        "details": "Install react-native-draggable-flatlist. Modify day cards to support draggable activity items. Implement drag handlers with visual feedback (elevation, opacity changes). Allow cross-day dragging with drop zones. Update itinerary store when items are reordered. Add haptic feedback for drag start/end. Implement time slot auto-adjustment when activities are moved.",
+        "testStrategy": "Test dragging activities within the same day and across different days. Verify visual feedback during drag operations. Test state persistence after reordering. Validate time slots update correctly when activities are moved.",
+        "priority": "medium",
+        "dependencies": [
+          "5"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T03:02:03.286Z"
+      },
+      {
+        "id": "7",
+        "title": "Conversational Chat Refinement",
+        "description": "Build chat interface for natural language itinerary modifications with streaming responses",
+        "details": "Create ChatScreen with message list and input field. Implement streaming responses from Claude using Server-Sent Events or WebSocket. Build chat store to manage conversation history. Create message components for user and AI messages. Implement context-aware prompts that include current itinerary state. Add typing indicators and message timestamps. Handle refinement requests like 'add museum on day 2' or 'make it more budget-friendly'.",
+        "testStrategy": "Test various refinement requests and verify itinerary updates correctly. Test streaming response display and error handling. Validate conversation context is maintained across multiple messages. Test chat history persistence.",
+        "priority": "medium",
+        "dependencies": [
+          "4"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T03:05:54.482Z"
+      },
+      {
+        "id": "8",
+        "title": "Google Maps Integration",
+        "description": "Integrate Google Maps to display itinerary locations as pins with route overlay",
+        "details": "Install react-native-maps and configure Google Maps API key. Create MapScreen displaying all itinerary locations as custom pins. Color-code pins by day and activity category. Implement route overlay connecting activities in chronological order. Add pin tap handlers that highlight corresponding activity cards. Include map clustering for dense activity areas. Add current location and zoom controls.",
+        "testStrategy": "Test map rendering with various itinerary sizes. Verify pin tapping highlights correct activity cards. Test route overlay accuracy and performance. Validate map updates when itinerary changes. Test location permissions and error states.",
+        "priority": "medium",
+        "dependencies": [
+          "5"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T03:34:46.322Z"
+      },
+      {
+        "id": "9",
+        "title": "Calendar View Implementation",
+        "description": "Build calendar view showing trip days with color-coded activity density",
+        "details": "Create CalendarScreen using react-native-calendars or custom calendar component. Display trip date range with color coding based on activity density (light to dark gradient). Add day tap handlers that navigate to corresponding day card. Include legend explaining color coding. Show activity count badges on calendar days. Implement month navigation for longer trips.",
+        "testStrategy": "Test calendar rendering for various trip lengths. Verify day tapping scrolls to correct day card. Test color coding accuracy based on activity density. Validate month navigation for multi-month trips.",
+        "priority": "low",
+        "dependencies": [
+          "5"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T04:05:53.416Z"
+      },
+      {
+        "id": "10",
+        "title": "Flights and Hotels Integration",
+        "description": "Integrate Amadeus API to surface flight and hotel options relevant to trip details",
+        "details": "Set up Amadeus API credentials and SDK. Create TravelService to fetch flight offers using Flight Offers Search API. Implement hotel search using Hotel Search API. Create FlightCard and HotelCard components to display options with prices, ratings, and booking links. Add filters for price range, departure times, and hotel amenities. Implement caching to avoid redundant API calls. Handle API rate limits and errors gracefully.",
+        "testStrategy": "Test flight search returns relevant options for trip dates and destination. Verify hotel search shows accommodations in destination area. Test booking link functionality. Validate error handling for API failures and rate limits.",
+        "priority": "medium",
+        "dependencies": [
+          "4"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T04:14:44.373Z"
+      },
+      {
+        "id": "11",
+        "title": "PDF Export and Sharing",
+        "description": "Implement PDF export functionality and shareable link generation for itineraries",
+        "details": "Install expo-print and expo-sharing. Create PDF template with HTML/CSS formatting for itinerary export. Include trip overview, day-by-day activities, map snapshots, and contact information. Implement shareable link generation with unique IDs stored in AsyncStorage or cloud database. Create web view component for shared links. Add export options (PDF, link, or both). Include social sharing integration.",
+        "testStrategy": "Test PDF generation with various itinerary sizes and formats. Verify shareable links open correctly in browsers. Test sharing functionality across different platforms. Validate PDF formatting and readability.",
+        "priority": "medium",
+        "dependencies": [
+          "5"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T23:44:43.219Z"
+      },
+      {
+        "id": "12",
+        "title": "Saved Trips and History",
+        "description": "Implement trip storage and history functionality for user accounts",
+        "details": "Create TripsStore to manage saved itineraries using AsyncStorage or Supabase. Build TripsHistoryScreen displaying list of past trips with thumbnails and basic info. Implement trip saving/loading functionality. Add trip deletion and duplication features. Create trip search and filtering options. Include trip metadata (creation date, last modified, destination).",
+        "testStrategy": "Test saving and loading trips across app sessions. Verify trip list displays correctly with proper metadata. Test trip deletion and duplication functionality. Validate search and filtering work correctly.",
+        "priority": "medium",
+        "dependencies": [
+          "2",
+          "4"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-21T00:01:10.660Z"
+      },
+      {
+        "id": "13",
+        "title": "Offline Mode Implementation",
+        "description": "Implement read-only offline access for cached itineraries",
+        "details": "Implement offline detection using @react-native-netinfo/netinfo. Cache most recently viewed itinerary in AsyncStorage. Create offline indicator UI component. Disable editing features when offline. Show cached itinerary with offline banner. Implement sync functionality when connection is restored. Handle offline state in all relevant screens.",
+        "testStrategy": "Test offline mode by disabling network connection. Verify cached itinerary displays correctly offline. Test that editing features are properly disabled. Validate sync functionality when connection is restored.",
+        "priority": "low",
+        "dependencies": [
+          "12"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T00:00:00.000Z"
+      },
+      {
+        "id": "14",
+        "title": "App Store Submission Preparation",
+        "description": "Prepare app for App Store and Play Store submission with required assets and metadata",
+        "details": "Create app icons in all required sizes using expo-icon. Generate splash screens with expo-splash-screen. Create App Store screenshots for various device sizes. Write app description, keywords, and metadata. Implement privacy policy and terms of service. Configure app.json with proper bundle identifiers, version numbers, and permissions. Test app on physical devices. Create promotional materials and app preview videos.",
+        "testStrategy": "Validate app icons display correctly across all platforms and sizes. Test app installation and launch on various devices. Verify all required metadata and legal documents are complete. Test app store review guidelines compliance.",
+        "priority": "medium",
+        "dependencies": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T00:00:00.000Z"
+      },
+      {
+        "id": "15",
+        "title": "State Management and Data Flow Optimization",
+        "description": "Optimize Zustand stores and implement proper data flow patterns throughout the app",
+        "details": "Refactor and optimize Zustand stores for auth, itinerary, chat, and trips. Implement proper state persistence with AsyncStorage. Add state hydration on app startup. Create selectors for efficient component re-renders. Implement optimistic updates for better UX. Add state debugging tools for development. Ensure proper cleanup of subscriptions and listeners.",
+        "testStrategy": "Test state persistence across app restarts. Verify optimistic updates work correctly with rollback on errors. Test state synchronization between different screens. Validate memory usage and performance with large datasets.",
+        "priority": "medium",
+        "dependencies": [
+          "4",
+          "5"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T00:00:00.000Z"
+      },
+      {
+        "id": "16",
+        "title": "Error Handling and Loading States",
+        "description": "Implement comprehensive error handling and loading states across all features",
+        "details": "Create centralized error handling service with user-friendly error messages. Implement loading states for all async operations (AI generation, API calls, data fetching). Add retry mechanisms for failed operations. Create error boundary components for crash recovery. Implement network error handling with offline fallbacks. Add progress indicators for long-running operations like itinerary generation.",
+        "testStrategy": "Test error handling for various failure scenarios (network errors, API failures, invalid data). Verify loading states display correctly during async operations. Test retry mechanisms work properly. Validate error boundaries catch and handle crashes gracefully.",
+        "priority": "medium",
+        "dependencies": [
+          "4",
+          "8",
+          "10"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-20T00:00:00.000Z"
+      },
+      {
+        "id": "17",
+        "title": "Performance Optimization and Caching",
+        "description": "Optimize app performance with proper caching, lazy loading, and memory management",
+        "details": "Implement image caching for map pins and activity photos. Add lazy loading for large lists and map components. Optimize FlatList rendering with getItemLayout and keyExtractor. Implement API response caching to reduce network calls. Add memory management for large itineraries. Optimize bundle size with code splitting. Implement proper cleanup in useEffect hooks.",
+        "testStrategy": "Test app performance with large itineraries (20+ days, 100+ activities). Measure memory usage and identify leaks. Test scrolling performance in lists and maps. Validate caching reduces API calls and improves load times.",
+        "priority": "medium",
+        "dependencies": [
+          "5",
+          "8",
+          "10"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "18",
+        "title": "User Experience Polish and Accessibility",
+        "description": "Polish user interface, add animations, and implement accessibility features",
+        "details": "Add smooth transitions and animations using react-native-reanimated. Implement haptic feedback for interactions. Add accessibility labels and hints for screen readers. Ensure proper color contrast and font sizes. Implement keyboard navigation support. Add onboarding flow for new users. Polish visual design with consistent spacing, colors, and typography. Add micro-interactions for better user engagement.",
+        "testStrategy": "Test accessibility features with screen readers and keyboard navigation. Verify animations perform smoothly on various devices. Test onboarding flow with new users. Validate color contrast meets accessibility standards. Test app usability with different font sizes and accessibility settings.",
+        "priority": "low",
+        "dependencies": [
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "19",
+        "title": "Targeted Refinement (Partial-Day Updates)",
+        "description": "Update Claude refinement to return only affected days instead of regenerating the full itinerary",
+        "details": "Server: update buildRefinementPrompt to return {\"changes\":[...only changed days...]} instead of the full itinerary. Client: add validateAndMergeChanges() in aiService.ts that parses the partial response and merges changed days back into the original itinerary by matching day numbers. Update refineItinerary() to use the merge function. Result: major token savings for single-day changes (e.g. 1/7 days changed = ~85% fewer output tokens).",
+        "testStrategy": "Test refinement requests that should only affect 1 day — verify only that day changes. Test multi-day refinement (e.g. 'make the whole trip more budget-friendly'). Verify unchanged days are preserved exactly. Test edge case where Claude returns a full itinerary instead of changes format.",
+        "priority": "high",
+        "dependencies": ["4", "7"],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-21T00:00:00.000Z"
+      },
+      {
+        "id": "20",
+        "title": "Delete Activity and Manual Activity Creation",
+        "description": "Allow users to delete individual activities and manually create custom activities on any day",
+        "details": "Add deleteActivity(days, dayIndex, activityId) utility to itineraryUtils.ts that removes the activity and rebalances times. Add delete button (✕) to each activity card in DraggableDayCard. Add 'Add activity' dashed button at the bottom of each day card. Create AddActivityModal with form fields: name (required), category picker, start time, duration (minutes), location/venue, cost per person, notes. On submit, append new activity to the selected day. Wire up onDelete and onAdd handlers in view.tsx that call updateItinerary.",
+        "testStrategy": "Test deleting an activity — verify it is removed and remaining times rebalance. Test adding a custom activity — verify it appears at the correct position with correct data. Test the AddActivityModal validates required fields. Test the modal resets when cancelled.",
+        "priority": "high",
+        "dependencies": ["5", "6"],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2026-03-21T00:00:00.000Z"
+      },
+      {
+        "id": "21",
+        "title": "Proximity-Aware AI Generation with Travel Time UI",
+        "description": "Improve Claude's itinerary generation to sequence activities geographically and display travel time between them",
+        "details": "Server: update buildItineraryPrompt with proximity rules — cluster nearby locations, account for realistic travel time between activities, add travelMinutes field to schema. Update SYSTEM_PROMPT to emphasise travel time awareness. Client: add travelMinutes: number to Activity type. Update validateAndNormalise to include travelMinutes. Display travel time between activities in the day card UI (e.g. a '🚶 15 min walk' separator between activity cards when travelMinutes > 0).",
+        "testStrategy": "Generate itineraries and verify activities within the same morning/afternoon are geographically clustered. Verify travelMinutes values are realistic (walking vs taxi distances). Test UI rendering of travel time separators. Test that activities with travelMinutes=0 show no separator.",
+        "priority": "high",
+        "dependencies": ["4", "5"],
+        "status": "in-progress",
+        "subtasks": [],
+        "updatedAt": "2026-03-21T00:00:00.000Z"
+      },
+      {
+        "id": "22",
+        "title": "Trip 'Done' State — Packing List and Countdown",
+        "description": "Add a 'Done' trip status with a packing checklist and departure countdown on the trip detail view",
+        "details": "Add a trip status field (planning | confirmed | done) to the Trip type. When a trip is in 'confirmed' or active state, show a departure countdown (days/hours until start date) on the itinerary header or trips list card. Build a PrackingListScreen (or bottom sheet) with AI-generated packing suggestions based on trip destination, duration, and travel style. Allow users to check off items and add custom items. Store checklist state per trip in AsyncStorage. Add a 'Mark trip as done' action that archives the trip.",
+        "testStrategy": "Test countdown displays correctly for upcoming trips. Verify packing list generates relevant suggestions for different trip types. Test checkbox state persists across sessions. Test 'done' state archives the trip and removes countdown.",
+        "priority": "medium",
+        "dependencies": ["12"],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "23",
+        "title": "Push Notifications — Trip Reminders",
+        "description": "Send push notifications for departure reminders and day-of activity prompts",
+        "details": "Install expo-notifications and configure push notification permissions. Schedule local notifications: 7-day pre-trip reminder ('Your trip to X starts in 7 days — check your packing list'), 1-day reminder, and morning day-of notification with the first activity of the day. Allow users to enable/disable notifications per trip. Handle notification tap to deep-link to the relevant trip or day. Request permissions gracefully with explanation.",
+        "testStrategy": "Test notification scheduling for upcoming trips. Verify notifications fire at correct times. Test deep-link from notification opens correct trip. Test enable/disable toggle works. Test permission request flow on first run.",
+        "priority": "low",
+        "dependencies": ["22"],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "24",
+        "title": "Restaurant Reservation Deep Linking",
+        "description": "Add one-tap reservation links for food activities to OpenTable, Resy, or Google Maps",
+        "details": "For activities with category 'food', add a 'Reserve a table' button below the activity description. Construct a deep link: attempt OpenTable universal link (opentable.com/s?term={venue+name}&covers={travelers}&dateTime={date+time}), fall back to Resy link, then Google Maps search as last resort. Use Linking.openURL() from React Native. Add the reservation link construction as a utility function. Handle cases where the venue may not be bookable online.",
+        "testStrategy": "Test reservation links open the correct app or browser with pre-filled details. Test fallback chain when primary app is not installed. Test with various venue types and names. Verify travelers count and date/time are correctly pre-filled.",
+        "priority": "medium",
+        "dependencies": ["5", "20"],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "25",
+        "title": "Flights and Hotels v2 — Real Data Integration",
+        "description": "Replace placeholder flight/hotel UI with real Amadeus API data and improved booking UX",
+        "details": "Complete Amadeus API integration with real credentials — implement Flight Offers Search (city pair, dates, travelers) and Hotel Search (destination, check-in/out, guests). Build a dedicated Travel tab section showing best-value flight options sorted by price. Show hotel options with star rating, distance from city centre, and price per night. Add one-tap 'Book' buttons that deep-link to the airline or hotel booking page. Implement loading skeletons and empty states. Cache results for 30 minutes to avoid redundant API calls.",
+        "testStrategy": "Test flight search returns results for various city pairs and dates. Test hotel search returns relevant accommodations. Verify booking links open correct pages. Test caching prevents duplicate API calls. Test error states for unavailable routes.",
+        "priority": "medium",
+        "dependencies": ["10"],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "26",
+        "title": "Discovery Page — Inspiration Feed",
+        "description": "Build a discovery/explore tab with destination inspiration, trending trips, and curated collections",
+        "details": "Create a Discovery tab with a curated inspiration feed. Sections: trending destinations (e.g. 'Popular this spring'), curated collections (e.g. 'Weekend escapes under $500', 'Best beach destinations'), and a quick-start flow where tapping a destination card pre-fills the trip setup form. Use static curated content initially (JSON config) — no external API required for MVP. Add search bar to find destinations. Each card shows destination image, best travel season, and typical trip duration. Tapping a card navigates to step 1 of trip planning with destination pre-filled.",
+        "testStrategy": "Test feed renders correctly with static content. Verify tapping a destination card pre-fills the trip setup form. Test search filters destinations correctly. Test navigation from discovery card to trip planning flow.",
+        "priority": "medium",
+        "dependencies": ["3"],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "27",
+        "title": "Aesthetic Trip Sharing — Shareable Card Export",
+        "description": "Generate a visually appealing shareable card image of the trip for social sharing",
+        "details": "Build a trip summary card (similar to Spotify Wrapped aesthetic) using react-native-view-shot to capture a styled View as an image. Card design: destination hero section with gradient overlay, trip dates and duration, top 3 highlights (first activity from days 1/3/5 or user-selected), estimated total cost, and Faro branding. Allow user to choose a colour theme (3-4 preset palettes). Use expo-sharing to share the image via native share sheet. Also retain the existing PDF export option.",
+        "testStrategy": "Test card generation for trips of various lengths. Verify image quality and text readability. Test native share sheet opens with image attached. Test colour theme selection renders correctly. Validate Faro branding appears on all exports.",
+        "priority": "low",
+        "dependencies": ["11"],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "28",
+        "title": "Enhanced Trip Input UX",
+        "description": "Improve the trip setup form with destination autocomplete, smarter defaults, and richer interest selection",
+        "details": "Step 1: add destination autocomplete using Google Places Autocomplete API (via a simple proxy endpoint) — show suggestions as user types, populate lat/lng for better AI context. Step 2: pre-select sensible date defaults (next weekend for short trips). Step 3: add 'Surprise me' button that randomly selects 3 travel styles. Step 4: improve interests grid with images/icons instead of text chips. Add a trip name field (optional, auto-generated from destination if blank). Pass destination coordinates to Claude in the itinerary prompt for better location accuracy.",
+        "testStrategy": "Test destination autocomplete returns relevant suggestions and populates correctly. Test 'Surprise me' selects valid travel styles. Test form validation still works correctly with new fields. Test generated itinerary coordinates match the selected destination when lat/lng is provided.",
+        "priority": "medium",
+        "dependencies": ["3"],
+        "status": "pending",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "version": "1.1.0",
+      "lastModified": "2026-03-21T00:00:00.000Z",
+      "taskCount": 28,
+      "completedCount": 14,
+      "tags": [
+        "master"
+      ]
+    }
+  }
+}
