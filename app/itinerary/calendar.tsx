@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, FlatList,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTripStore } from '@/store';
@@ -55,7 +56,8 @@ export default function CalendarScreen() {
           </Text>
         </View>
         <TouchableOpacity style={styles.cardsBtn} onPress={() => router.back()}>
-          <Text style={styles.cardsBtnText}>📋 Cards</Text>
+          <Ionicons name="list-outline" size={13} color={COLORS.text} />
+          <Text style={styles.cardsBtnText}>Cards</Text>
         </TouchableOpacity>
       </View>
 
@@ -167,6 +169,9 @@ const styles = StyleSheet.create({
   destination: { fontSize: 20, fontWeight: '800', color: COLORS.text },
   meta: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
   cardsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: COLORS.surfaceLight,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,

@@ -6,8 +6,9 @@ import { useTripStore } from '@/store';
 import { generateItinerary } from '@/services/aiService';
 import { normalizeError } from '@/services/errorService';
 import { generateId } from '@/utils';
-import { COLORS, SPACING } from '@/constants';
+import { COLORS, SPACING, FONTS } from '@/constants';
 import { TripInput } from '@/types';
+import { LottieAnimation } from '@/components/LottieAnimation';
 
 // Rough expected JSON size for progress estimation (~1400 chars per day)
 const EXPECTED_CHARS_PER_DAY = 1400;
@@ -28,6 +29,7 @@ export default function GenerateScreen() {
   const [messageIndex, setMessageIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [charsReceived, setCharsReceived] = useState(0);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
@@ -116,7 +118,8 @@ export default function GenerateScreen() {
       setCurrentTrip(trip);
       const { saveTrip } = await import('@/services/tripsService');
       await saveTrip(trip);
-      router.replace('/itinerary/view');
+      setShowSuccess(true);
+      setTimeout(() => router.replace('/itinerary/view'), 1600);
     } catch (e) {
       const duration = ((Date.now() - startTime.current) / 1000).toFixed(1);
       console.error(`[Generate] Failed after ${duration}s:`, e);
@@ -125,6 +128,22 @@ export default function GenerateScreen() {
       setGenerating(false);
     }
   };
+
+  if (showSuccess) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.successContainer}>
+          <LottieAnimation
+            source={require('../../assets/animations/success.json')}
+            size={200}
+            loop={false}
+          />
+          <Text style={styles.successTitle}>Itinerary ready!</Text>
+          <Text style={styles.successSub}>{tripInput.destination} · {tripInput.days} days</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (error) {
     return (
@@ -150,7 +169,11 @@ export default function GenerateScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        <Animated.Text style={[styles.logo, { opacity: pulseAnim }]}>faro</Animated.Text>
+        <LottieAnimation
+          source={require('../../assets/animations/travel-loading.json')}
+          size={180}
+          loop
+        />
 
         <View style={styles.destinationBadge}>
           <Text style={styles.destinationText}>
@@ -176,7 +199,7 @@ export default function GenerateScreen() {
         </View>
 
         <Text style={styles.hint}>
-          Claude AI is crafting a personalised itinerary for you
+          Faro is crafting a personalised itinerary for you
         </Text>
       </View>
     </SafeAreaView>
@@ -186,7 +209,9 @@ export default function GenerateScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
-  logo: { fontSize: 52, fontWeight: '800', color: COLORS.primary, letterSpacing: -2, marginBottom: SPACING.xl },
+  successContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
+  successTitle: { fontSize: 26, fontWeight: '800', color: COLORS.text, fontFamily: FONTS.extraBold, marginTop: SPACING.md },
+  successSub: { fontSize: 15, color: COLORS.textSecondary, marginTop: SPACING.xs },
   destinationBadge: {
     backgroundColor: COLORS.surfaceLight,
     paddingHorizontal: SPACING.md,

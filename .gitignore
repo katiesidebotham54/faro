@@ -13,3 +13,4 @@ web-build/
 *.pem
 android/
 ios/
+supabase/.temp/

@@ -3,7 +3,7 @@ import { useTripStore } from '@/store';
 import { loadTrips, saveTrip, deleteTrip, duplicateTrip } from '@/services/tripsService';
 import { normalizeError } from '@/services/errorService';
 import { useToast } from '@/hooks/useToast';
-import { Trip } from '@/types';
+import { Trip, FlightOption, HotelOption } from '@/types';
 
 export const useTrips = () => {
   const { savedTrips, setSavedTrips, addSavedTrip, currentTrip, setCurrentTrip } = useTripStore();
@@ -55,11 +55,25 @@ export const useTrips = () => {
     setCurrentTrip(trip);
   }, [setCurrentTrip]);
 
+  const saveBooking = useCallback(async (
+    tripId: string,
+    type: 'flight' | 'hotel',
+    option: FlightOption | HotelOption,
+  ) => {
+    const trip = savedTrips.find(t => t.id === tripId);
+    if (!trip) return;
+    const updated: Trip = type === 'flight'
+      ? { ...trip, savedFlight: option as FlightOption, updatedAt: new Date().toISOString() }
+      : { ...trip, savedHotel: option as HotelOption, updatedAt: new Date().toISOString() };
+    await save(updated);
+    if (currentTrip?.id === tripId) setCurrentTrip(updated);
+  }, [savedTrips, save, currentTrip, setCurrentTrip]);
+
   // Auto-save current trip whenever it changes
   const saveCurrentTrip = useCallback(async () => {
     if (!currentTrip) return;
     await save(currentTrip);
   }, [currentTrip, save]);
 
-  return { savedTrips, isLoading, save, remove, duplicate, open, saveCurrentTrip };
+  return { savedTrips, isLoading, save, remove, duplicate, open, saveCurrentTrip, saveBooking };
 };

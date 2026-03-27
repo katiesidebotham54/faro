@@ -3,17 +3,25 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTripStore } from '@/store';
+import { useProfile } from '@/hooks/useProfile';
 import { FormProgress, Chip } from '@/components';
-import { COLORS, SPACING, TRAVEL_STYLES, INTERESTS } from '@/constants';
+import { COLORS, SPACING, TRAVEL_STYLES, INTERESTS, BUDGET_LEVELS } from '@/constants';
 
 export default function Step3() {
   const router = useRouter();
   const { tripInput, setTripInput, isGenerating } = useTripStore();
+  const { profile } = useProfile();
 
-  const [travelStyle, setTravelStyle] = useState<string[]>(Array.isArray(tripInput.travelStyle) ? tripInput.travelStyle : []);
+  // Pre-fill travel style from profile if not already set from a prior step
+  const defaultStyle = Array.isArray(tripInput.travelStyle) && tripInput.travelStyle.length > 0
+    ? tripInput.travelStyle
+    : (profile?.travelStyle ?? []);
+
+  const [travelStyle, setTravelStyle] = useState<string[]>(defaultStyle);
   const [interests, setInterests] = useState<string[]>(Array.isArray(tripInput.interests) ? tripInput.interests : []);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -62,7 +70,8 @@ export default function Step3() {
         <View style={styles.labelRow}>
           <Text style={styles.label}>Style</Text>
           <TouchableOpacity style={styles.surpriseBtn} onPress={surpriseMe}>
-            <Text style={styles.surpriseBtnText}>🎲 Surprise me</Text>
+            <Ionicons name="shuffle-outline" size={12} color={COLORS.primary} />
+            <Text style={styles.surpriseBtnText}>Surprise me</Text>
           </TouchableOpacity>
         </View>
         <View style={styles.chips}>
@@ -97,13 +106,22 @@ export default function Step3() {
         {tripInput.destination && tripInput.startDate ? (
           <View style={styles.summary}>
             <Text style={styles.summaryTitle}>Your Trip</Text>
-            <Text style={styles.summaryRow}>📍 {tripInput.destination}</Text>
-            <Text style={styles.summaryRow}>
-              📅 {tripInput.days} days · {tripInput.travelers} traveler{(tripInput.travelers ?? 1) > 1 ? 's' : ''}
-            </Text>
-            <Text style={styles.summaryRow}>
-              💰 {tripInput.budgetLevel} · ${tripInput.budget?.toLocaleString()}
-            </Text>
+            <View style={styles.summaryRowInner}>
+              <Ionicons name="location-outline" size={14} color={COLORS.textSecondary} />
+              <Text style={styles.summaryRow}>{tripInput.destination}</Text>
+            </View>
+            <View style={styles.summaryRowInner}>
+              <Ionicons name="calendar-outline" size={14} color={COLORS.textSecondary} />
+              <Text style={styles.summaryRow}>
+                {tripInput.days} days · {tripInput.travelers} traveler{(tripInput.travelers ?? 1) > 1 ? 's' : ''}
+              </Text>
+            </View>
+            <View style={styles.summaryRowInner}>
+              <Ionicons name="cash-outline" size={14} color={COLORS.textSecondary} />
+              <Text style={styles.summaryRow}>
+                {BUDGET_LEVELS.find(b => b.value === tripInput.budgetLevel)?.label ?? tripInput.budgetLevel} · ${tripInput.budget?.toLocaleString()}
+              </Text>
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -120,7 +138,7 @@ export default function Step3() {
           {isGenerating ? (
             <ActivityIndicator color={COLORS.text} />
           ) : (
-            <Text style={styles.btnText}>Generate Itinerary ✨</Text>
+            <Text style={styles.btnText}>Generate Itinerary</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -136,6 +154,9 @@ const styles = StyleSheet.create({
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.sm },
   label: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
   surpriseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: SPACING.sm, paddingVertical: 4,
     backgroundColor: COLORS.surfaceLight, borderRadius: 12,
     borderWidth: 1, borderColor: COLORS.border,
@@ -148,9 +169,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: SPACING.md,
     marginTop: SPACING.xl,
-    gap: SPACING.xs,
+    gap: SPACING.sm,
   },
   summaryTitle: { fontSize: 13, fontWeight: '700', color: COLORS.textSecondary, marginBottom: SPACING.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
+  summaryRowInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   summaryRow: { fontSize: 15, color: COLORS.text },
   footer: { flexDirection: 'row', padding: SPACING.lg, paddingTop: 0, gap: SPACING.sm },
   backBtn: {

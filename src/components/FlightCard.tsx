@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { FlightOption } from '@/types';
 import { COLORS, SPACING } from '@/constants';
 import { formatCurrency } from '@/utils';
@@ -23,9 +24,14 @@ const flightDuration = (dep: string, arr: string): string => {
   return `${h}h ${m}m`;
 };
 
-interface Props { flight: FlightOption; index: number; }
+interface Props {
+  flight: FlightOption;
+  index: number;
+  isSaved?: boolean;
+  onSave?: () => void;
+}
 
-export function FlightCard({ flight, index }: Props) {
+export function FlightCard({ flight, index, isSaved, onSave }: Props) {
   const airline = AIRLINE_NAMES[flight.airline] ?? flight.airline;
   const duration = flightDuration(flight.departure, flight.arrival);
 
@@ -57,12 +63,23 @@ export function FlightCard({ flight, index }: Props) {
 
       <View style={styles.footer}>
         <Text style={styles.airlineName}>{airline}</Text>
-        <TouchableOpacity
-          style={styles.bookBtn}
-          onPress={() => Linking.openURL(flight.bookingUrl)}
-        >
-          <Text style={styles.bookBtnText}>Search →</Text>
-        </TouchableOpacity>
+        <View style={styles.footerActions}>
+          {onSave && (
+            <TouchableOpacity style={styles.saveBtn} onPress={onSave}>
+              <Ionicons
+                name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                size={16}
+                color={isSaved ? COLORS.primary : COLORS.textMuted}
+              />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={styles.bookBtn}
+            onPress={() => Linking.openURL(flight.bookingUrl)}
+          >
+            <Text style={styles.bookBtnText}>Search →</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );
@@ -95,6 +112,13 @@ const styles = StyleSheet.create({
   priceLabel: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   airlineName: { fontSize: 12, color: COLORS.textSecondary },
+  footerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  saveBtn: {
+    width: 32, height: 32, borderRadius: 8,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1, borderColor: COLORS.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
   bookBtn: {
     backgroundColor: COLORS.primary + '20',
     paddingHorizontal: SPACING.md,

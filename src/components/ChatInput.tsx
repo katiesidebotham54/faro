@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import {
   View, TextInput, TouchableOpacity, StyleSheet,
-  ActivityIndicator, KeyboardAvoidingView, Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { COLORS, SPACING } from '@/constants';
 
@@ -24,10 +24,7 @@ export function ChatInput({ onSend, isLoading, placeholder, disabled }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={90}
-    >
+    <View>
       <View style={styles.container}>
         <TextInput
           ref={inputRef}
@@ -57,7 +54,7 @@ export function ChatInput({ onSend, isLoading, placeholder, disabled }: Props) {
           )}
         </TouchableOpacity>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

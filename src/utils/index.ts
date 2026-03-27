@@ -33,11 +33,11 @@ export const generateId = (): string => {
 
 export const getCategoryColor = (category: ActivityCategory): string => {
   const colors: Record<ActivityCategory, string> = {
-    sightseeing: '#4F6EF7',
-    food: '#FF6B6B',
-    transport: '#FFB347',
-    accommodation: '#4CAF50',
-    activity: '#AB47BC',
+    sightseeing: '#2E5C8A', // brand primary — landmarks & exploration
+    food: '#FF6B6B',        // brand secondary — dining & energy
+    transport: '#4ECDC4',   // brand accent — getting around
+    accommodation: '#4CAF50', // green — comfort & rest
+    activity: '#FF9800',    // orange — adventure
   };
   return colors[category] ?? '#A0A0C0';
 };

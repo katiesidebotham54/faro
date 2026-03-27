@@ -1,58 +1,70 @@
-import * as AuthSession from 'expo-auth-session';
-import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase, isSupabaseConfigured } from './supabase';
 import { User } from '@/types';
 
 const STORAGE_KEY = '@faro/user';
 
-// ─── Google OAuth ────────────────────────────────────────────────────────────
-const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? '';
+// ─── Email / Password auth ────────────────────────────────────────────────────
 
-const googleDiscovery = {
-  authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-  tokenEndpoint: 'https://oauth2.googleapis.com/token',
-  revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+export const signInWithEmail = async (email: string, password: string): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
 };
 
-export const useGoogleAuth = () => {
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: 'faro' });
-
-  const [request, response, promptAsync] = AuthSession.useAuthRequest(
-    {
-      clientId: GOOGLE_CLIENT_ID,
-      scopes: ['openid', 'profile', 'email'],
-      redirectUri,
-      responseType: AuthSession.ResponseType.Code,
-      usePKCE: true,
-    },
-    googleDiscovery,
-  );
-
-  return { request, response, promptAsync };
+export const signUpWithEmail = async (email: string, password: string): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  const { error } = await supabase.auth.signUp({ email, password });
+  if (error) throw error;
 };
 
-// ─── Apple OAuth ─────────────────────────────────────────────────────────────
-const appleDiscovery = {
-  authorizationEndpoint: 'https://appleid.apple.com/auth/authorize',
-  tokenEndpoint: 'https://appleid.apple.com/auth/token',
+// ─── Email verification (OTP) ─────────────────────────────────────────────────
+
+export const verifyEmailOtp = async (email: string, token: string): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'signup' });
+  if (error) throw error;
 };
 
-export const useAppleAuth = () => {
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: 'faro' });
-  const nonce = Crypto.randomUUID();
+export const resendVerificationEmail = async (email: string): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  const { error } = await supabase.auth.resend({ type: 'signup', email });
+  if (error) throw error;
+};
 
-  const [request, response, promptAsync] = AuthSession.useAuthRequest(
-    {
-      clientId: process.env.EXPO_PUBLIC_APPLE_CLIENT_ID ?? '',
-      scopes: ['name', 'email'],
-      redirectUri,
-      responseType: AuthSession.ResponseType.Code,
-      extraParams: { nonce },
-    },
-    appleDiscovery,
-  );
+// ─── Password reset (forgot password) ────────────────────────────────────────
 
-  return { request, response, promptAsync };
+export const sendPasswordResetEmail = async (email: string): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  // redirectTo omitted — template uses {{ .Token }} OTP, no link needed
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) throw error;
+};
+
+// Verify the recovery OTP then immediately set the new password in one call
+// so the session from verifyOtp is used before onAuthStateChange navigates away.
+export const resetPasswordWithOtp = async (
+  email: string,
+  token: string,
+  newPassword: string,
+): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    email,
+    token,
+    type: 'recovery',
+  });
+  if (verifyError) throw verifyError;
+  const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+  if (updateError) throw updateError;
+};
+
+// ─── Change password (logged-in user) ────────────────────────────────────────
+
+export const changePassword = async (newPassword: string): Promise<void> => {
+  if (!isSupabaseConfigured) throw new Error('Supabase not configured');
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw error;
 };
 
 // ─── Session persistence ──────────────────────────────────────────────────────
@@ -69,20 +81,18 @@ export const clearUser = async (): Promise<void> => {
   await AsyncStorage.removeItem(STORAGE_KEY);
 };
 
-// ─── Build User from OAuth token response ────────────────────────────────────
-export const buildUserFromGoogle = async (
-  accessToken: string,
-): Promise<User> => {
-  const res = await fetch('https://www.googleapis.com/userinfo/v2/me', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!res.ok) throw new Error('Failed to fetch Google user info');
-  const data = await res.json();
-  return {
-    id: data.id,
-    email: data.email,
-    name: data.name,
-    authProvider: 'google',
-    createdAt: new Date().toISOString(),
-  };
-};
+// ─── Build User from Supabase session ────────────────────────────────────────
+export const buildUserFromSupabaseSession = (supabaseUser: {
+  id: string;
+  email?: string | null;
+  user_metadata?: Record<string, any>;
+}): User => ({
+  id: supabaseUser.id,
+  email: supabaseUser.email ?? '',
+  name: supabaseUser.user_metadata?.full_name
+    ?? supabaseUser.user_metadata?.name
+    ?? supabaseUser.email?.split('@')[0]
+    ?? 'User',
+  authProvider: 'google',
+  createdAt: new Date().toISOString(),
+});

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Trip, TripStatus, Itinerary } from '@/types';
+import { WeatherDay } from '@/services/weatherService';
 import { COLORS, SPACING } from '@/constants';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -37,12 +38,21 @@ function inferActivityTags(itinerary: Itinerary): Set<string> {
 
 // ─── Packing list builder ─────────────────────────────────────────────────────
 
-function buildPackingList(trip: Trip): PackingCategory[] {
+function buildPackingList(trip: Trip, weather: WeatherDay[]): PackingCategory[] {
   const { input } = trip;
   const tripStyles = Array.isArray(input.travelStyle) ? input.travelStyle.map(s => s.toLowerCase()) : [];
   const tripInterests = Array.isArray(input.interests) ? input.interests.map(i => i.toLowerCase()) : [];
   const days = input.days ?? 1;
   const tags = inferActivityTags(trip.itinerary);
+
+  // ── Weather analysis (temps in °F) ──
+  const avgMaxF = weather.length > 0 ? weather.reduce((s, w) => s + w.maxTemp, 0) / weather.length : null;
+  const avgMinF = weather.length > 0 ? weather.reduce((s, w) => s + w.minTemp, 0) / weather.length : null;
+  const isRainy = weather.some(w => w.precipProbability > 40 || (w.weatherCode >= 51 && w.weatherCode <= 82));
+  const isSnowy = weather.some(w => w.weatherCode >= 71 && w.weatherCode <= 77);
+  const isVeryCold = avgMinF !== null && avgMinF < 32; // below freezing
+  const isColdWeather = avgMinF !== null && avgMinF < 50 && !isVeryCold;
+  const isHotWeather = avgMaxF !== null && avgMaxF > 86; // above 86°F / 30°C
 
   // Merge signal sources
   const isAdventure = tripStyles.some(s => s.includes('adventure') || s.includes('nature')) || tags.has('hiking');
@@ -100,6 +110,31 @@ function buildPackingList(trip: Trip): PackingCategory[] {
     clothing.push({ id: 'c23', label: 'Wide-brim hat' });
   }
 
+  // Weather-based clothing
+  if (isVeryCold || isSnowy) {
+    clothing.push({ id: 'cw1', label: 'Heavy winter coat' });
+    clothing.push({ id: 'cw2', label: 'Thermal underwear / base layers' });
+    clothing.push({ id: 'cw3', label: 'Insulated gloves' });
+    clothing.push({ id: 'cw4', label: 'Warm hat / beanie' });
+    clothing.push({ id: 'cw5', label: 'Thick wool socks' });
+    clothing.push({ id: 'cw6', label: 'Scarf' });
+    if (isSnowy) clothing.push({ id: 'cw7', label: 'Waterproof snow boots' });
+  } else if (isColdWeather) {
+    clothing.push({ id: 'cw1', label: 'Warm jacket or coat' });
+    clothing.push({ id: 'cw2', label: 'Layering pieces (sweater / fleece)' });
+    clothing.push({ id: 'cw3', label: 'Light gloves' });
+  }
+  if (isRainy) {
+    clothing.push({ id: 'cw8', label: 'Compact umbrella' });
+    clothing.push({ id: 'cw9', label: 'Waterproof jacket / raincoat' });
+    clothing.push({ id: 'cw10', label: 'Waterproof shoes or shoe covers' });
+  }
+  if (isHotWeather) {
+    clothing.push({ id: 'cw11', label: 'Sun hat / cap' });
+    clothing.push({ id: 'cw12', label: 'Lightweight, breathable fabrics' });
+    if (!isBeach) clothing.push({ id: 'cw13', label: 'Sandals or open shoes' });
+  }
+
   const health: PackingItem[] = [
     { id: 'h1', label: 'Prescription medications' },
     { id: 'h2', label: 'Pain relief (paracetamol / ibuprofen)' },
@@ -122,6 +157,14 @@ function buildPackingList(trip: Trip): PackingCategory[] {
   }
   if (isWellness) {
     health.push({ id: 'h13', label: 'Yoga mat (or confirm hotel has one)' });
+  }
+  if (isHotWeather) {
+    health.push({ id: 'hw1', label: 'Reusable water bottle (stay hydrated)' });
+    health.push({ id: 'hw2', label: 'Cooling towel' });
+  }
+  if (isVeryCold || isColdWeather) {
+    health.push({ id: 'hw3', label: 'Lip balm (cold & dry air)' });
+    health.push({ id: 'hw4', label: 'Moisturising hand cream' });
   }
 
   return [
@@ -181,6 +224,7 @@ interface CheckedState {
   checked: Record<string, boolean>;
   labels: Record<string, string>;   // label overrides for curated items
   custom: Array<{ id: string; label: string }>;
+  deleted?: string[];               // curated item IDs that have been deleted
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -188,16 +232,18 @@ interface CheckedState {
 interface Props {
   visible: boolean;
   trip: Trip;
+  weather?: WeatherDay[];
   onClose: () => void;
   onMarkDone: () => void;
   onMarkConfirmed: () => void;
 }
 
-export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkConfirmed }: Props) {
-  const categories = buildPackingList(trip);
+export function PackingListSheet({ visible, trip, weather = [], onClose, onMarkDone, onMarkConfirmed }: Props) {
+  const categories = buildPackingList(trip, weather);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState<Array<{ id: string; label: string }>>([]);
+  const [deleted, setDeleted] = useState<string[]>([]);
   const [newItem, setNewItem] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
@@ -212,6 +258,7 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
         setChecked(parsed.checked ?? {});
         setLabels(parsed.labels ?? {});
         setCustom(parsed.custom ?? []);
+        setDeleted(parsed.deleted ?? []);
       } catch { /* ignore */ }
     });
   }, [visible, trip.id]);
@@ -221,8 +268,9 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
       c: Record<string, boolean>,
       l: Record<string, string>,
       cu: Array<{ id: string; label: string }>,
+      del: string[],
     ) => {
-      const data: CheckedState = { checked: c, labels: l, custom: cu };
+      const data: CheckedState = { checked: c, labels: l, custom: cu, deleted: del };
       AsyncStorage.setItem(storageKey(trip.id), JSON.stringify(data));
     },
     [trip.id],
@@ -232,7 +280,7 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
     if (editingId === id) return; // don't toggle while editing
     const updated = { ...checked, [id]: !checked[id] };
     setChecked(updated);
-    persist(updated, labels, custom);
+    persist(updated, labels, custom, deleted);
   };
 
   // Edit curated item label
@@ -248,7 +296,7 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
     if (!trimmed) delete updated[id]; // revert to default if cleared
     setLabels(updated);
     setEditingId(null);
-    persist(checked, updated, custom);
+    persist(checked, updated, custom, deleted);
   };
 
   // Edit custom item label inline
@@ -265,7 +313,7 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
     );
     setCustom(updatedCustom);
     setEditingId(null);
-    persist(checked, labels, updatedCustom);
+    persist(checked, labels, updatedCustom, deleted);
   };
 
   const addCustom = () => {
@@ -274,7 +322,7 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
     const updatedCustom = [...custom, item];
     setCustom(updatedCustom);
     setNewItem('');
-    persist(checked, labels, updatedCustom);
+    persist(checked, labels, updatedCustom, deleted);
   };
 
   const removeCustom = (id: string) => {
@@ -283,10 +331,20 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
     const updatedChecked = { ...checked };
     delete updatedChecked[id];
     setChecked(updatedChecked);
-    persist(updatedChecked, labels, updatedCustom);
+    persist(updatedChecked, labels, updatedCustom, deleted);
   };
 
-  const allItems = categories.flatMap(c => c.items).concat(custom);
+  const removeCurated = (id: string) => {
+    const updatedDeleted = [...deleted, id];
+    setDeleted(updatedDeleted);
+    const updatedChecked = { ...checked };
+    delete updatedChecked[id];
+    setChecked(updatedChecked);
+    persist(updatedChecked, labels, custom, updatedDeleted);
+  };
+
+  const deletedSet = new Set(deleted);
+  const allItems = categories.flatMap(c => c.items).filter(i => !deletedSet.has(i.id)).concat(custom);
   const checkedCount = allItems.filter(i => checked[i.id]).length;
   const progress = allItems.length > 0 ? checkedCount / allItems.length : 0;
   const status = trip.status ?? 'planning';
@@ -302,6 +360,9 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
     const commitFn = isCustom
       ? () => commitEditCustom(item.id)
       : () => commitEdit(item.id);
+    const handleRemove = isCustom
+      ? () => onRemove?.(item.id)
+      : () => removeCurated(item.id);
 
     return (
       <View key={item.id} style={styles.itemRow}>
@@ -332,15 +393,13 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
           </TouchableOpacity>
         )}
 
-        {isCustom && onRemove && (
-          <TouchableOpacity
-            onPress={() => onRemove(item.id)}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
-            style={styles.removeBtn}
-          >
-            <Text style={styles.removeIcon}>✕</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          onPress={handleRemove}
+          hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+          style={styles.removeBtn}
+        >
+          <Text style={styles.removeIcon}>✕</Text>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -366,16 +425,20 @@ export function PackingListSheet({ visible, trip, onClose, onMarkDone, onMarkCon
             <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` as any }]} />
           </View>
           <Text style={styles.progressLabel}>
-            {checkedCount} / {allItems.length} packed · long-press to rename
+            {checkedCount} / {allItems.length} packed · long-press to rename · ✕ to remove
           </Text>
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            {categories.map(cat => (
-              <View key={cat.id} style={styles.category}>
-                <Text style={styles.categoryTitle}>{cat.title}</Text>
-                {cat.items.map(item => renderItem(item, false))}
-              </View>
-            ))}
+            {categories.map(cat => {
+              const visibleItems = cat.items.filter(i => !deletedSet.has(i.id));
+              if (visibleItems.length === 0) return null;
+              return (
+                <View key={cat.id} style={styles.category}>
+                  <Text style={styles.categoryTitle}>{cat.title}</Text>
+                  {visibleItems.map(item => renderItem(item, false))}
+                </View>
+              );
+            })}
 
             {/* Custom items */}
             {custom.length > 0 && (

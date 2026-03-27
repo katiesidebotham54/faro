@@ -22,11 +22,26 @@ All coordinates must be real and accurate for the destination.
 Activity times must be realistic, sequential, and account for travel time between locations.
 `.trim();
 
-const buildItineraryPrompt = (input) => `
+const buildItineraryPrompt = (input) => {
+  // Build destination/dates section — handles both single-destination and multi-leg road trips
+  const isRoadTrip = Array.isArray(input.legs) && input.legs.length > 1;
+
+  const destinationBlock = isRoadTrip
+    ? `Trip type: ROAD TRIP with ${input.legs.length} stops
+${input.legs.map((l, i) => `  Stop ${i + 1}: ${l.destination} — ${l.days} days (${l.startDate} to ${l.endDate})`).join('\n')}`
+    : `Destination: ${input.destination}
+Dates: ${input.startDate} to ${input.endDate} (${input.days} days)`;
+
+  const roadTripRules = isRoadTrip ? `
+- ROAD TRIP: Allocate exactly the correct number of days to each stop as specified above
+- On the last day of each stop, include a "Drive/travel to [next stop]" transport activity
+- Activities in each stop must be geographically within that city/region
+- Do NOT mix activities from different stops on the same day` : '';
+
+  return `
 Generate a ${input.days}-day travel itinerary for the following trip:
 
-Destination: ${input.destination}
-Dates: ${input.startDate} to ${input.endDate} (${input.days} days)
+${destinationBlock}
 Budget: ${input.budgetLevel} (total budget: $${input.budget} USD for ${input.travelers} traveler${input.travelers > 1 ? 's' : ''})
 Travel Style: ${Array.isArray(input.travelStyle) ? input.travelStyle.join(', ') : input.travelStyle}
 Interests: ${input.interests.join(', ')}
@@ -44,8 +59,10 @@ Rules:
 - times must be sequential, first around 09:00, last by 21:00
 - Include at least one meal (food category) per day
 - description: one sentence only — the most useful practical tip for that activity
-- Match the budget: ${input.budgetLevel === 'budget' ? 'free/cheap activities, street food, public transport' : input.budgetLevel === 'moderate' ? 'mid-range restaurants, paid attractions' : 'premium experiences, fine dining, private transport'}
+- Match the budget: ${input.budgetLevel === 'budget' ? 'free/cheap activities, street food, public transport (metro, bus), walking' : input.budgetLevel === 'moderate' ? 'mid-range restaurants, paid attractions, mix of public transit and rideshare (Uber/taxi)' : 'premium experiences, fine dining, private transport or rideshare'}
+- TRANSPORT: Prefer public transit (metro, subway, bus) and walking for getting between locations. Only suggest private car/taxi/Uber when public transit is impractical (late night, luggage, remote areas).${roadTripRules}
 `.trim();
+};
 
 const buildRefinementPrompt = (itinerary, userMessage, history) => {
   const historyText = (history || [])

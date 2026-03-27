@@ -1,19 +1,38 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  Platform, ActionSheetIOS, Alert, Linking,
+  Platform, ActionSheetIOS, Alert, Linking, Animated,
 } from 'react-native';
 import DraggableFlatList, { RenderItemParams, ScaleDecorator } from 'react-native-draggable-flatlist';
-import { Ionicons } from '@expo/vector-icons';
+import { Swipeable } from 'react-native-gesture-handler';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Activity, ItineraryDay, TransportMode } from '@/types';
-import { COLORS, SPACING } from '@/constants';
-import { formatDate, formatCurrency, formatTime, getCategoryColor, getCategoryIcon } from '@/utils';
+import { Activity, ActivityCategory, ItineraryDay, TransportMode } from '@/types';
+import { WeatherDay, getWeatherIconName } from '@/services/weatherService';
+import { COLORS, FONTS, SPACING } from '@/constants';
+import { formatDate, formatCurrency, formatTime, getCategoryColor } from '@/utils';
+
+// ─── Category icons (MaterialCommunityIcons) ───────────────────────────────────
+
+type MCIName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+const CATEGORY_ICONS: Record<ActivityCategory, MCIName> = {
+  sightseeing:   'binoculars',
+  food:          'silverware-fork-knife',
+  transport:     'train-variant',
+  accommodation: 'bed-outline',
+  activity:      'run-fast',
+};
+
+function CategoryIcon({ category, size = 16, color }: { category: ActivityCategory; size?: number; color: string }) {
+  return <MaterialCommunityIcons name={CATEGORY_ICONS[category] ?? 'map-marker-outline'} size={size} color={color} />;
+}
 
 interface Props {
   day: ItineraryDay;
   dayIndex: number;
   totalDays: number;
+  weatherDay?: WeatherDay;
   onReorder: (dayIndex: number, from: number, to: number) => void;
   onMoveToDay: (activityId: string, fromDayIndex: number) => void;
   onDelete: (activityId: string, dayIndex: number) => void;
@@ -62,7 +81,7 @@ function openDirections(from: Activity, to: Activity, mode: TransportMode) {
   Linking.openURL(`https://maps.google.com/maps?saddr=${saddr}&daddr=${daddr}&dirflg=${modeInfo.dirflg}`);
 }
 
-// ─── Context menu ─────────────────────────────────────────────────────────────
+// ─── External links ───────────────────────────────────────────────────────────
 
 function openReservation(item: Activity) {
   const name = encodeURIComponent(item.location.name || item.name);
@@ -83,39 +102,14 @@ function openTripAdvisor(item: Activity) {
   Linking.openURL(`https://www.tripadvisor.com/Search?q=${q}`);
 }
 
-function showActivityMenu(
-  item: Activity,
-  dayIndex: number,
-  totalDays: number,
-  onDelete: (id: string, di: number) => void,
-  onMoveToDay: (id: string, di: number) => void,
-) {
-  const isFood = item.category === 'food';
-  const canMove = totalDays > 1;
+function openGoogleSearch(item: Activity, suffix = '') {
+  const q = encodeURIComponent(item.name + (suffix ? ` ${suffix}` : ''));
+  Linking.openURL(`https://www.google.com/search?q=${q}`);
+}
 
-  if (Platform.OS === 'ios') {
-    const options: string[] = [];
-    if (isFood) options.push('Reserve a table');
-    if (canMove) options.push('Move to another day');
-    options.push('Delete activity');
-    options.push('Cancel');
-    ActionSheetIOS.showActionSheetWithOptions(
-      { title: item.name, options, cancelButtonIndex: options.length - 1, destructiveButtonIndex: options.indexOf('Delete activity') },
-      idx => {
-        const action = options[idx];
-        if (action === 'Reserve a table') openReservation(item);
-        if (action === 'Move to another day') onMoveToDay(item.id, dayIndex);
-        if (action === 'Delete activity') onDelete(item.id, dayIndex);
-      },
-    );
-  } else {
-    const buttons: any[] = [];
-    if (isFood) buttons.push({ text: 'Reserve a table', onPress: () => openReservation(item) });
-    if (canMove) buttons.push({ text: 'Move to another day', onPress: () => onMoveToDay(item.id, dayIndex) });
-    buttons.push({ text: 'Delete', style: 'destructive', onPress: () => onDelete(item.id, dayIndex) });
-    buttons.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert(item.name, item.location.name, buttons);
-  }
+function openWikipedia(item: Activity) {
+  const q = encodeURIComponent(item.name);
+  Linking.openURL(`https://en.wikipedia.org/wiki/Special:Search?search=${q}`);
 }
 
 // ─── Activity item ─────────────────────────────────────────────────────────────
@@ -133,12 +127,33 @@ function DraggableActivityItem({
   previousActivity?: Activity;
 }) {
   const [showDetail, setShowDetail] = useState(false);
+  const swipeableRef = useRef<Swipeable>(null);
   const color = getCategoryColor(item.category);
-  const icon = getCategoryIcon(item.category);
   const index = getIndex();
   const showTravel = typeof index === 'number' && index > 0 && item.travelMinutes > 0;
   const modeInfo = TRANSPORT_MODES.find(m => m.mode === transportMode) ?? TRANSPORT_MODES[0];
   const canNavigate = transportMode !== 'walk' && !!previousActivity;
+
+  const renderRightActions = (
+    _progress: unknown,
+    dragX: Animated.Value | Animated.AnimatedInterpolation<string | number>,
+  ) => {
+    const scale = (dragX as Animated.AnimatedInterpolation<number>).interpolate({ inputRange: [-80, 0], outputRange: [1, 0.8], extrapolate: 'clamp' });
+    return (
+      <TouchableOpacity
+        style={styles.deleteAction}
+        onPress={() => {
+          swipeableRef.current?.close();
+          onDelete(item.id, dayIndex);
+        }}
+        activeOpacity={0.8}
+      >
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <Ionicons name="trash-outline" size={22} color="#fff" />
+        </Animated.View>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <>
@@ -167,7 +182,13 @@ function DraggableActivityItem({
           </View>
         )}
 
-        {/* Card */}
+        {/* Card with swipe-to-delete */}
+        <Swipeable
+          ref={swipeableRef}
+          renderRightActions={renderRightActions}
+          rightThreshold={40}
+          overshootRight={false}
+        >
         <TouchableOpacity
           style={[styles.card, isActive && styles.cardActive]}
           onPress={() => setShowDetail(true)}
@@ -182,15 +203,8 @@ function DraggableActivityItem({
 
           <View style={styles.cardBody}>
             <View style={styles.nameRow}>
-              <Text style={styles.categoryIcon}>{icon}</Text>
+              <CategoryIcon category={item.category} size={15} color={color} />
               <Text style={styles.activityName} numberOfLines={1}>{item.name}</Text>
-              <TouchableOpacity
-                onPress={() => showActivityMenu(item, dayIndex, totalDays, onDelete, onMoveToDay)}
-                hitSlop={{ top: 12, bottom: 12, left: 10, right: 4 }}
-                style={styles.menuBtn}
-              >
-                <Ionicons name="ellipsis-horizontal" size={16} color={COLORS.textMuted} />
-              </TouchableOpacity>
             </View>
 
             <Text style={styles.location} numberOfLines={1}>{item.location.name}</Text>
@@ -219,6 +233,7 @@ function DraggableActivityItem({
             <Ionicons name="reorder-three-outline" size={18} color={COLORS.border} />
           </View>
         </TouchableOpacity>
+        </Swipeable>
       </ScaleDecorator>
 
       {/* Activity detail modal */}
@@ -228,7 +243,9 @@ function DraggableActivityItem({
           <View style={styles.detailPill} />
 
           <View style={[styles.detailBanner, { backgroundColor: color + '18' }]}>
-            <Text style={styles.detailBannerIcon}>{icon}</Text>
+            <View style={[styles.detailIconWrap, { backgroundColor: color + '30' }]}>
+              <CategoryIcon category={item.category} size={22} color={color} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.detailCategory, { color }]}>{item.category}</Text>
               <Text style={styles.detailTitle} numberOfLines={2}>{item.name}</Text>
@@ -267,17 +284,43 @@ function DraggableActivityItem({
               <Text style={styles.detailActionText}>Open in Maps</Text>
             </TouchableOpacity>
 
+            <TouchableOpacity style={styles.detailActionBtn} onPress={() => { setShowDetail(false); openGoogleSearch(item); }}>
+              <Ionicons name="search-outline" size={15} color={COLORS.primary} />
+              <Text style={styles.detailActionText}>Search on Google</Text>
+            </TouchableOpacity>
+
             {(item.category === 'sightseeing' || item.category === 'activity') && (
               <TouchableOpacity style={styles.detailActionBtn} onPress={() => { setShowDetail(false); openTripAdvisor(item); }}>
                 <Ionicons name="star-outline" size={15} color={COLORS.primary} />
-                <Text style={styles.detailActionText}>Search TripAdvisor</Text>
+                <Text style={styles.detailActionText}>Reviews on TripAdvisor</Text>
+              </TouchableOpacity>
+            )}
+
+            {item.category === 'sightseeing' && (
+              <TouchableOpacity style={styles.detailActionBtn} onPress={() => { setShowDetail(false); openWikipedia(item); }}>
+                <Ionicons name="book-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.detailActionText}>Wikipedia</Text>
+              </TouchableOpacity>
+            )}
+
+            {(item.category === 'sightseeing' || item.category === 'activity') && (
+              <TouchableOpacity style={styles.detailActionBtn} onPress={() => { setShowDetail(false); openGoogleSearch(item, 'tickets booking'); }}>
+                <Ionicons name="ticket-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.detailActionText}>Find tickets</Text>
               </TouchableOpacity>
             )}
 
             {item.category === 'food' && (
               <TouchableOpacity style={styles.detailActionBtn} onPress={() => { setShowDetail(false); openReservation(item); }}>
-                <Ionicons name="restaurant-outline" size={15} color={COLORS.primary} />
-                <Text style={styles.detailActionText}>Reserve a table</Text>
+                <MaterialCommunityIcons name="silverware-fork-knife" size={15} color={COLORS.primary} />
+                <Text style={styles.detailActionText}>Reserve on OpenTable</Text>
+              </TouchableOpacity>
+            )}
+
+            {item.category === 'food' && (
+              <TouchableOpacity style={styles.detailActionBtn} onPress={() => { setShowDetail(false); openGoogleSearch(item, 'restaurant reviews'); }}>
+                <Ionicons name="star-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.detailActionText}>Reviews on Google</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -289,7 +332,7 @@ function DraggableActivityItem({
 
 // ─── Day card ──────────────────────────────────────────────────────────────────
 
-export function DraggableDayCard({ day, dayIndex, totalDays, onReorder, onMoveToDay, onDelete, onAdd }: Props) {
+export function DraggableDayCard({ day, dayIndex, totalDays, weatherDay, onReorder, onMoveToDay, onDelete, onAdd }: Props) {
   const totalCost = day.activities.reduce((s, a) => s + a.cost, 0);
   const [transportModes, setTransportModes] = useState<Record<string, TransportMode>>({});
 
@@ -339,6 +382,16 @@ export function DraggableDayCard({ day, dayIndex, totalDays, onReorder, onMoveTo
             {totalCost > 0 ? ` · est. ${formatCurrency(totalCost)}` : ''}
           </Text>
         </View>
+        {weatherDay && (
+          <View style={styles.weatherPill}>
+            <Ionicons
+              name={getWeatherIconName(weatherDay.weatherCode) as IoniconsName}
+              size={13}
+              color={COLORS.primary}
+            />
+            <Text style={styles.weatherTemp}>{weatherDay.maxTemp}°/{weatherDay.minTemp}°</Text>
+          </View>
+        )}
       </View>
 
       {day.activities.length > 0 ? (
@@ -381,10 +434,22 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xs,
     borderRadius: 20,
   },
-  dayNumber: { color: COLORS.text, fontWeight: '700', fontSize: 13 },
+  dayNumber: { color: COLORS.text, fontWeight: '700', fontSize: 13, fontFamily: FONTS.bold },
   headerMeta: { flex: 1 },
-  date: { fontSize: 15, fontWeight: '700', color: COLORS.text },
-  stats: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
+  date: { fontSize: 15, fontWeight: '700', color: COLORS.text, fontFamily: FONTS.bold },
+  stats: { fontSize: 11, color: COLORS.textMuted, marginTop: 1, fontFamily: FONTS.regular },
+  weatherPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.surfaceLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  weatherTemp: { fontSize: 11, fontWeight: '600', color: COLORS.text },
 
   // Travel separator
   travelRow: {
@@ -408,6 +473,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     marginBottom: SPACING.sm,
+    marginHorizontal: SPACING.lg,
     overflow: 'hidden',
   },
   cardActive: {
@@ -427,9 +493,7 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: 4,
   },
-  categoryIcon: { fontSize: 14, lineHeight: 18 },
-  activityName: { flex: 1, fontSize: 14, fontWeight: '700', color: COLORS.text },
-  menuBtn: { paddingHorizontal: 4 },
+  activityName: { flex: 1, fontSize: 14, fontWeight: '700', color: COLORS.text, fontFamily: FONTS.bold },
 
   location: { fontSize: 11, color: COLORS.textMuted, marginBottom: SPACING.sm },
 
@@ -449,6 +513,16 @@ const styles = StyleSheet.create({
   handle: {
     justifyContent: 'center',
     paddingHorizontal: SPACING.sm,
+  },
+
+  // Swipe-to-delete action
+  deleteAction: {
+    backgroundColor: COLORS.error,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 72,
+    borderRadius: 12,
+    marginBottom: SPACING.sm,
   },
 
   empty: {
@@ -474,7 +548,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  addBtnText: { fontSize: 13, color: COLORS.primary, fontWeight: '600' },
+  addBtnText: { fontSize: 13, color: COLORS.accent, fontWeight: '600', fontFamily: FONTS.semiBold },
 
   // Detail modal
   detailBackdrop: { flex: 1, backgroundColor: '#00000070' },
@@ -499,9 +573,9 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
-  detailBannerIcon: { fontSize: 28 },
+  detailIconWrap: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   detailCategory: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-  detailTitle: { fontSize: 18, fontWeight: '800', color: COLORS.text },
+  detailTitle: { fontSize: 18, fontWeight: '800', color: COLORS.text, fontFamily: FONTS.extraBold },
   detailClose: { padding: 4 },
   detailDesc: {
     fontSize: 14,

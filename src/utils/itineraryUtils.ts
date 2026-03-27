@@ -1,25 +1,49 @@
 import { Activity, ItineraryDay } from '@/types';
 
+// Straight-line distance in km between two lat/lng points
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Estimate travel minutes between two activities using Haversine distance
+// Assumes ~5 km/h urban walking pace; falls back to 15 min when no coords
+function estimateTravelMinutes(from: Activity, to: Activity): number {
+  const { lat: lat1, lng: lng1 } = from.location;
+  const { lat: lat2, lng: lng2 } = to.location;
+  if (lat1 && lng1 && lat2 && lng2) {
+    const km = haversineKm(lat1, lng1, lat2, lng2);
+    return Math.max(5, Math.min(Math.round(km * 12), 45)); // 12 min/km, 5–45 min range
+  }
+  return 15;
+}
+
 /**
- * Redistribute activity times evenly across a day after reordering.
- * Keeps the first activity's start time and spaces remaining activities
- * based on their durations plus a realistic travel buffer.
+ * Redistribute activity times across a day after reordering.
+ * Keeps the first activity's start time. Estimates commute between each
+ * pair of adjacent activities using their coordinates (Haversine).
  */
 export const rebalanceTimes = (activities: Activity[]): Activity[] => {
   if (activities.length === 0) return [];
 
-  const TRAVEL_BUFFER = 20; // minutes between activities
   const [h = 9, m = 0] = activities[0].time.split(':').map(Number);
   let cursor = (isNaN(h) ? 9 : h) * 60 + (isNaN(m) ? 0 : m);
 
   return activities.map((act, i) => {
-    if (i > 0) cursor += TRAVEL_BUFFER;
-    const h = Math.floor(cursor / 60) % 24;
-    const m = cursor % 60;
-    const time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    const prev = i > 0 ? activities[i - 1] : null;
+    const travelMinutes = prev ? estimateTravelMinutes(prev, act) : 0;
+    if (i > 0) cursor += travelMinutes;
+    const hh = Math.floor(cursor / 60) % 24;
+    const mm = cursor % 60;
+    const time = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     cursor += act.duration;
-    // Reset travelMinutes — after manual reorder the AI values are stale
-    return { ...act, time, travelMinutes: 0 };
+    return { ...act, time, travelMinutes };
   });
 };
 

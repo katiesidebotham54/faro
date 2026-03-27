@@ -3,6 +3,7 @@ import {
   View, StyleSheet, TouchableOpacity, Text,
   ScrollView, Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useRouter } from 'expo-router';
@@ -140,7 +141,8 @@ export default function MapScreen() {
 
       {/* Back to cards button */}
       <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-        <Text style={styles.backBtnText}>📋 Cards</Text>
+        <Ionicons name="list-outline" size={14} color={COLORS.text} />
+        <Text style={styles.backBtnText}>Cards</Text>
       </TouchableOpacity>
 
       {/* Pin count badge */}
@@ -202,6 +204,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: SPACING.xl,
     left: SPACING.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: COLORS.surface,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,

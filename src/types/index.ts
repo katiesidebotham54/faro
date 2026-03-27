@@ -6,6 +6,27 @@ export interface User {
   createdAt: string;
 }
 
+export interface UserProfile {
+  id: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  homeAirport: string | null;
+  preferredAirlines: string[];
+  preferredHotels: string[];
+  travelStyle: string[];
+  dietaryRestrictions: string[];
+  placesTraveled: string[];
+  placesWishlist: string[];
+  updatedAt: string | null;
+}
+
+export interface TripLeg {
+  destination: string;
+  startDate: string;
+  endDate: string;
+  days: number;
+}
+
 export interface TripInput {
   destination: string;
   startDate: string;
@@ -16,6 +37,8 @@ export interface TripInput {
   travelers: number;
   travelStyle: string[];
   interests: string[];
+  /** Defined when trip has multiple stops (road trip). Top-level destination/dates are the overall summary. */
+  legs?: TripLeg[];
 }
 
 export interface ActivityLocation {
@@ -60,6 +83,8 @@ export interface Trip {
   itinerary: Itinerary;
   status?: TripStatus;
   shareId?: string;
+  savedFlight?: FlightOption;
+  savedHotel?: HotelOption;
   createdAt: string;
   updatedAt: string;
 }

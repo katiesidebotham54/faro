@@ -187,5 +187,11 @@ export const refineItinerary = async (
   onProgress?: (chunk: string) => void,
 ): Promise<Itinerary> => {
   const { text } = await serverPost('/api/refine', { itinerary, userMessage, history }, onProgress);
-  return validateAndMergeChanges(parseJSON(text), itinerary);
+  const parsed = parseJSON(text);
+  // Try changes-only format first; fall back to full itinerary format
+  try {
+    return validateAndMergeChanges(parsed, itinerary);
+  } catch {
+    return validateAndNormalise(parsed);
+  }
 };

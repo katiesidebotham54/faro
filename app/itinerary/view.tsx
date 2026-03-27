@@ -10,11 +10,13 @@ import {
   AddActivityModal,
   PackingListSheet,
   EmptyItinerary,
-  ExportSheet,
   OfflineBanner,
+  TripPackageSheet,
 } from '@/components';
+import { useWeather } from '@/hooks/useWeather';
 import { reorderActivitiesInDay, moveActivityToDay, deleteActivity } from '@/utils';
 import { Activity } from '@/types';
+import { useMemo } from 'react';
 import { COLORS, SPACING } from '@/constants';
 
 type ActiveView = 'cards' | 'map' | 'calendar';
@@ -24,8 +26,8 @@ export default function ItineraryView() {
   const { currentTrip, updateItinerary, undoItinerary, updateTripStatus, isOnline } = useTripStore();
   const canUndo = useTripStore(selectCanUndo);
   const [activeView, setActiveView] = useState<ActiveView>('cards');
-  const [exportVisible, setExportVisible] = useState(false);
   const [packingVisible, setPackingVisible] = useState(false);
+  const [packageVisible, setPackageVisible] = useState(false);
 
   // Move-to-day modal state
   const [moveModal, setMoveModal] = useState<{
@@ -99,7 +101,7 @@ export default function ItineraryView() {
   );
 
   const handleShare = useCallback(() => {
-    setExportVisible(true);
+    setPackageVisible(true);
   }, []);
 
   const handleViewChange = useCallback(
@@ -111,9 +113,19 @@ export default function ItineraryView() {
     [router],
   );
 
+  const { weather } = useWeather(
+    currentTrip?.input.destination ?? null,
+    currentTrip?.input.startDate ?? null,
+    currentTrip?.input.endDate ?? null,
+  );
+
   if (!currentTrip) return <EmptyItinerary />;
 
   const days = currentTrip.itinerary.itinerary;
+  const weatherByDate = useMemo(
+    () => Object.fromEntries(weather.map(w => [w.date, w])),
+    [weather],
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -122,6 +134,7 @@ export default function ItineraryView() {
         trip={currentTrip}
         activeView={activeView}
         onViewChange={handleViewChange}
+        onBack={() => router.replace('/(tabs)')}
         onChat={isOnline ? () => router.push('/itinerary/chat') : undefined}
         onShare={isOnline ? handleShare : undefined}
         canUndo={canUndo && isOnline}
@@ -136,6 +149,7 @@ export default function ItineraryView() {
             day={day}
             dayIndex={i}
             totalDays={days.length}
+            weatherDay={weatherByDate[day.date]}
             onReorder={handleReorder}
             onMoveToDay={handleRequestMove}
             onDelete={handleDelete}
@@ -160,10 +174,10 @@ export default function ItineraryView() {
       />
 
       {currentTrip && (
-        <ExportSheet
-          visible={exportVisible}
+        <TripPackageSheet
+          visible={packageVisible}
           trip={currentTrip}
-          onClose={() => setExportVisible(false)}
+          onClose={() => setPackageVisible(false)}
         />
       )}
 
@@ -171,6 +185,7 @@ export default function ItineraryView() {
         <PackingListSheet
           visible={packingVisible}
           trip={currentTrip}
+          weather={weather}
           onClose={() => setPackingVisible(false)}
           onMarkConfirmed={() => updateTripStatus(currentTrip.id, 'confirmed')}
           onMarkDone={() => {

@@ -1,8 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View, FlatList, Text, StyleSheet, TouchableOpacity,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTripStore } from '@/store';
 import { refineItinerary } from '@/services/aiService';
@@ -21,6 +22,7 @@ const SUGGESTION_PROMPTS = [
 
 export default function ChatScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { currentTrip, chatHistory, addChatMessage, updateItinerary, isOnline } = useTripStore();
   const [isLoading, setIsLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
@@ -83,14 +85,14 @@ export default function ChatScreen() {
 
   if (!currentTrip) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={[styles.container, { paddingBottom: insets.bottom }]}>
         <View style={styles.empty}>
           <Text style={styles.emptyText}>No itinerary to refine. Plan a trip first.</Text>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
             <Text style={styles.backBtnText}>Go back</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -100,53 +102,59 @@ export default function ChatScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      {!isOnline && <OfflineBanner />}
-      {/* Trip context banner */}
-      <View style={styles.banner}>
-        <Text style={styles.bannerText}>
-          ✏️  Refining: <Text style={styles.bannerDest}>{currentTrip.input.destination}</Text>
-          {' · '}{currentTrip.itinerary.itinerary.length} days
-        </Text>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.viewLink}>View itinerary →</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Message list */}
-      {chatHistory.length === 0 && !isLoading ? (
-        <View style={styles.emptyChat}>
-          <Text style={styles.emptyChatTitle}>What would you like to change?</Text>
-          <Text style={styles.emptyChatSub}>
-            Tell Faro how to update your itinerary in plain English.
+    <KeyboardAvoidingView
+      style={styles.kav}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}
+    >
+      <View style={[styles.container, { paddingBottom: insets.bottom }]}>
+        {!isOnline && <OfflineBanner />}
+        {/* Trip context banner */}
+        <View style={styles.banner}>
+          <Text style={styles.bannerText}>
+            ✏️  Refining: <Text style={styles.bannerDest}>{currentTrip.input.destination}</Text>
+            {' · '}{currentTrip.itinerary.itinerary.length} days
           </Text>
-          <View style={styles.suggestions}>
-            {SUGGESTION_PROMPTS.map(p => (
-              <TouchableOpacity key={p} style={styles.suggestion} onPress={() => handleSend(p)}>
-                <Text style={styles.suggestionText}>{p}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <TouchableOpacity onPress={() => router.back()}>
+            <Text style={styles.viewLink}>View itinerary →</Text>
+          </TouchableOpacity>
         </View>
-      ) : (
-        <FlatList
-          ref={listRef}
-          data={allMessages}
-          keyExtractor={(item, i) => (item === 'streaming' ? 'streaming' : item.id)}
-          renderItem={({ item }) =>
-            item === 'streaming' ? (
-              <TypingIndicator />
-            ) : (
-              <ChatBubble message={item} />
-            )
-          }
-          contentContainerStyle={styles.messageList}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
 
-      <ChatInput onSend={handleSend} isLoading={isLoading} disabled={!isOnline} />
-    </SafeAreaView>
+        {/* Message list */}
+        {chatHistory.length === 0 && !isLoading ? (
+          <View style={styles.emptyChat}>
+            <Text style={styles.emptyChatTitle}>What would you like to change?</Text>
+            <Text style={styles.emptyChatSub}>
+              Tell Faro how to update your itinerary in plain English.
+            </Text>
+            <View style={styles.suggestions}>
+              {SUGGESTION_PROMPTS.map(p => (
+                <TouchableOpacity key={p} style={styles.suggestion} onPress={() => handleSend(p)}>
+                  <Text style={styles.suggestionText}>{p}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={allMessages}
+            keyExtractor={(item, i) => (item === 'streaming' ? 'streaming' : item.id)}
+            renderItem={({ item }) =>
+              item === 'streaming' ? (
+                <TypingIndicator />
+              ) : (
+                <ChatBubble message={item} />
+              )
+            }
+            contentContainerStyle={styles.messageList}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+
+        <ChatInput onSend={handleSend} isLoading={isLoading} disabled={!isOnline} />
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -157,7 +165,8 @@ function buildConfirmationMessage(userRequest: string, itinerary: { itinerary: u
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  kav: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',

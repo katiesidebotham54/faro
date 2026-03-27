@@ -1,7 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system';
 import { Trip } from '@/types';
-import { formatDate, formatTime, formatCurrency, getCategoryIcon } from '@/utils';
+import { formatDate, formatTime, formatCurrency } from '@/utils';
 
 // ─── HTML/CSS PDF Template ────────────────────────────────────────────────────
 
@@ -14,19 +15,18 @@ const buildPdfHtml = (trip: Trip): string => {
 
   const daysHtml = itinerary.itinerary.map(day => {
     const activitiesHtml = day.activities.map(act => `
-      <div class="activity">
-        <div class="activity-time">${formatTime(act.time)}</div>
-        <div class="activity-body">
-          <div class="activity-header">
-            <span class="activity-icon">${getCategoryIcon(act.category)}</span>
-            <span class="activity-name">${escapeHtml(act.name)}</span>
-            ${act.cost > 0 ? `<span class="activity-cost">${formatCurrency(act.cost)}</span>` : ''}
+      <div class="act-row">
+        <div class="act-time">${formatTime(act.time)}</div>
+        <div class="act-body">
+          <div class="act-header">
+            <span class="act-name">${escapeHtml(act.name)}</span>
+            ${act.cost > 0 ? `<span class="act-cost">${formatCurrency(act.cost)}</span>` : ''}
           </div>
-          ${act.description ? `<p class="activity-desc">${escapeHtml(act.description)}</p>` : ''}
-          <div class="activity-meta">
-            <span>📍 ${escapeHtml(act.location.name)}</span>
-            <span>⏱ ${act.duration}m</span>
-            <span class="category-tag ${act.category}">${act.category}</span>
+          ${act.description ? `<p class="act-desc">${escapeHtml(act.description)}</p>` : ''}
+          <div class="act-meta">
+            <span>${escapeHtml(act.location.name)}</span>
+            <span>${act.duration} min</span>
+            <span class="cat-tag cat-${act.category}">${act.category}</span>
           </div>
         </div>
       </div>
@@ -48,57 +48,63 @@ const buildPdfHtml = (trip: Trip): string => {
     `;
   }).join('');
 
+  const docTitle = `${input.destination} · ${input.days}-Day Itinerary`;
+
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(docTitle)}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #fff; color: #111; font-size: 13px; }
+    body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #fff; color: #1a1a1a; font-size: 13px; }
 
-    .cover { background: linear-gradient(135deg, #0f0f1a, #1a1a3e); color: #fff; padding: 48px 40px; page-break-after: always; }
-    .cover-logo { font-size: 48px; font-weight: 900; color: #4F6EF7; letter-spacing: -2px; margin-bottom: 32px; }
-    .cover-dest { font-size: 36px; font-weight: 800; margin-bottom: 8px; }
-    .cover-dates { font-size: 16px; color: #a0a0c0; margin-bottom: 32px; }
-    .cover-stats { display: flex; gap: 32px; }
-    .cover-stat-value { font-size: 28px; font-weight: 800; color: #4F6EF7; }
-    .cover-stat-label { font-size: 12px; color: #a0a0c0; margin-top: 2px; }
+    .cover { background: linear-gradient(135deg, #0f0f1a, #1a1a3e); color: #fff; padding: 56px 48px; page-break-after: always; min-height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; }
+    .cover-logo { font-size: 14px; font-weight: 700; color: #4F6EF7; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 48px; }
+    .cover-dest { font-size: 42px; font-weight: 900; line-height: 1.1; margin-bottom: 12px; }
+    .cover-dates { font-size: 16px; color: #a0a0c0; margin-bottom: 40px; }
+    .cover-divider { width: 48px; height: 3px; background: #4F6EF7; margin-bottom: 32px; border-radius: 2px; }
+    .cover-stats { display: flex; gap: 40px; }
+    .cover-stat-value { font-size: 32px; font-weight: 800; color: #fff; }
+    .cover-stat-label { font-size: 11px; color: #6060a0; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
 
-    .section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #888; padding: 16px 40px 8px; border-bottom: 1px solid #eee; margin-bottom: 0; }
+    .section-header { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; color: #4F6EF7; padding: 24px 48px 12px; border-bottom: 2px solid #4F6EF7; }
 
-    .day-section { padding: 20px 40px; page-break-inside: avoid; }
-    .day-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
-    .day-badge { background: #4F6EF7; color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-    .day-date { font-size: 16px; font-weight: 700; }
-    .day-meta { font-size: 12px; color: #888; margin-top: 2px; }
+    .day-section { padding: 24px 48px; border-bottom: 1px solid #eee; page-break-inside: avoid; break-inside: avoid; }
+    .day-section:last-child { border-bottom: none; }
+    .day-header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .day-badge { background: #4F6EF7; color: #fff; padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; white-space: nowrap; }
+    .day-date { font-size: 17px; font-weight: 800; color: #1a1a1a; }
+    .day-meta { font-size: 12px; color: #666; margin-top: 2px; }
 
-    .activity { display: flex; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
-    .activity:last-child { border-bottom: none; }
-    .activity-time { font-size: 11px; color: #888; min-width: 48px; padding-top: 2px; font-weight: 600; }
-    .activity-body { flex: 1; }
-    .activity-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-    .activity-icon { font-size: 16px; }
-    .activity-name { font-size: 14px; font-weight: 700; flex: 1; }
-    .activity-cost { font-size: 13px; font-weight: 700; color: #4CAF50; }
-    .activity-desc { font-size: 12px; color: #555; line-height: 1.5; margin-bottom: 6px; }
-    .activity-meta { display: flex; gap: 12px; font-size: 11px; color: #888; align-items: center; }
-    .category-tag { padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; text-transform: capitalize; }
-    .sightseeing { background: #e8ecff; color: #4F6EF7; }
-    .food { background: #ffe8e8; color: #e53935; }
-    .transport { background: #fff3e0; color: #f57c00; }
-    .accommodation { background: #e8f5e9; color: #388e3c; }
-    .activity { background: #f3e5f5; color: #7b1fa2; }
+    .act-row { display: flex; gap: 14px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid #f0f0f0; page-break-inside: avoid; break-inside: avoid; }
+    .act-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .act-time { font-size: 11px; color: #666; min-width: 52px; padding-top: 2px; font-weight: 700; }
+    .act-body { flex: 1; }
+    .act-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+    .act-name { font-size: 14px; font-weight: 700; color: #1a1a1a; flex: 1; }
+    .act-cost { font-size: 12px; font-weight: 700; color: #388e3c; white-space: nowrap; }
+    .act-desc { font-size: 12px; color: #444; line-height: 1.6; margin-bottom: 7px; }
+    .act-meta { display: flex; gap: 10px; font-size: 11px; color: #666; align-items: center; flex-wrap: wrap; }
+    .cat-tag { padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; text-transform: capitalize; }
+    .cat-sightseeing { background: #e8ecff; color: #3a55d4; }
+    .cat-food { background: #ffe8e8; color: #c62828; }
+    .cat-transport { background: #fff3e0; color: #e65100; }
+    .cat-accommodation { background: #e8f5e9; color: #2e7d32; }
+    .cat-activity { background: #f3e5f5; color: #6a1b9a; }
 
-    .footer { padding: 24px 40px; border-top: 1px solid #eee; color: #aaa; font-size: 11px; display: flex; justify-content: space-between; }
+    .footer { padding: 20px 48px; border-top: 1px solid #eee; color: #999; font-size: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .footer-brand { font-weight: 800; color: #4F6EF7; letter-spacing: 2px; text-transform: uppercase; }
   </style>
 </head>
 <body>
   <!-- Cover -->
   <div class="cover">
-    <div class="cover-logo">faro</div>
+    <div class="cover-logo">Faro</div>
     <div class="cover-dest">${escapeHtml(input.destination)}</div>
-    <div class="cover-dates">${input.startDate} → ${input.endDate}</div>
+    <div class="cover-dates">${input.startDate} — ${input.endDate}</div>
+    <div class="cover-divider"></div>
     <div class="cover-stats">
       <div>
         <div class="cover-stat-value">${input.days}</div>
@@ -120,13 +126,13 @@ const buildPdfHtml = (trip: Trip): string => {
   </div>
 
   <!-- Itinerary -->
-  <div class="section-title">Itinerary</div>
+  <div class="section-header">Itinerary</div>
   ${daysHtml}
 
   <!-- Footer -->
   <div class="footer">
-    <span>Generated with Faro · AI-powered trip planning</span>
-    <span>${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+    <span class="footer-brand">Faro</span>
+    <span>AI-powered travel planning · ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
   </div>
 </body>
 </html>`;
@@ -147,7 +153,14 @@ export const exportToPdf = async (trip: Trip): Promise<ExportResult> => {
   try {
     const html = buildPdfHtml(trip);
     const { uri } = await Print.printToFileAsync({ html, base64: false });
-    return { success: true, uri };
+
+    // Rename to a meaningful trip-specific filename
+    const safeDest = trip.input.destination.replace(/[^a-z0-9]/gi, '_').replace(/__+/g, '_');
+    const filename = `Faro_${safeDest}_${trip.input.days}Day_Itinerary.pdf`;
+    const namedUri = `${FileSystem.cacheDirectory}${filename}`;
+    await FileSystem.moveAsync({ from: uri, to: namedUri });
+
+    return { success: true, uri: namedUri };
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : 'PDF generation failed' };
   }
@@ -163,7 +176,7 @@ export const sharePdf = async (trip: Trip): Promise<ExportResult> => {
 
     await Sharing.shareAsync(result.uri, {
       mimeType: 'application/pdf',
-      dialogTitle: `${trip.input.destination} Itinerary`,
+      dialogTitle: `${trip.input.destination} · ${trip.input.days}-Day Itinerary`,
       UTI: 'com.adobe.pdf',
     });
     return { success: true, uri: result.uri };
